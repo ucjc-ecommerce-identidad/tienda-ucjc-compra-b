@@ -9,37 +9,41 @@ const euros = (n) => `${n.toFixed(2).replace('.', ',')} €`;
 const esc = (t) =>
   String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// Estilo común de campus (presentacion-campus@1): solo variables --ucjc-* (llegan por herencia al Shadow DOM)
+// y clases .ucjc-* (las entrega ucjcCampus.adoptar). Los valores tras la coma son por si el shell no las carga.
 const css = `
-  :host { display:block; font:16px/1.5 Arial,Helvetica,sans-serif; color:#222; }
-  header { background:#1f3a63; color:#fff; padding:14px 24px; display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
-  header h1 { margin:0; font-size:20px; }
-  .chip { font-size:13px; padding:2px 10px; border-radius:999px; background:#e3f1e7; color:#14532d; font-weight:700; }
-  .chip.sin { background:#ffe7c2; color:#6b3d00; }
-  main { max-width:640px; margin:24px auto; padding:0 16px; }
-  ol.pasos { display:flex; gap:6px; list-style:none; padding:0; margin:0 0 14px; font-size:13px; }
-  ol.pasos li { flex:1; text-align:center; padding:4px; border-radius:6px; background:#eef1f6; color:#555; }
-  ol.pasos li.hecho { background:#1f3a63; color:#fff; font-weight:700; }
-  h2 { font-size:20px; margin:0 0 4px; }
-  .sub { margin:0 0 16px; color:#555; font-size:14px; }
-  .box { background:#fff; border:1px solid #ccc; border-radius:10px; padding:16px; }
-  .lista { max-height:240px; overflow-y:auto; border-bottom:1px solid #eee; }
+  :host { display:block; font:16px/1.5 var(--ucjc-font-sans, "Figtree","Segoe UI",sans-serif); color:var(--ucjc-ink, #1a242c); }
+  header { background:var(--ucjc-brand, #0b3d4a); color:var(--ucjc-panel, #fbfcfb); padding:var(--ucjc-space-lg, 1.25rem) 1.5rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+  header h1 { margin:0; font:700 1.4rem var(--ucjc-font-display, Georgia,serif); letter-spacing:-0.02em; }
+  .chip { font-size:0.8rem; padding:2px 10px; border-radius:999px; background:color-mix(in srgb, var(--ucjc-leaf, #2f6f4e) 18%, var(--ucjc-panel, #fbfcfb)); color:var(--ucjc-leaf, #2f6f4e); font-weight:700; }
+  .chip.sin { background:var(--ucjc-mist, #e6ece8); color:var(--ucjc-warn, #8a3a3a); }
+  main { max-width:var(--ucjc-max, 72rem); margin:var(--ucjc-space-lg, 1.25rem) auto; padding:0 1rem; }
+  .carrito { max-width:42rem; margin:0 auto; }
+  ol.pasos { display:flex; gap:6px; list-style:none; padding:0; margin:0 0 1rem; font-size:0.8rem; }
+  ol.pasos li { flex:1; text-align:center; padding:4px; border-radius:var(--ucjc-radius, 6px); background:var(--ucjc-mist, #e6ece8); color:var(--ucjc-muted, #5a6a76); }
+  ol.pasos li.hecho { background:var(--ucjc-brand, #0b3d4a); color:var(--ucjc-panel, #fbfcfb); font-weight:700; }
+  h2 { font:700 1.4rem var(--ucjc-font-display, Georgia,serif); color:var(--ucjc-brand, #0b3d4a); letter-spacing:-0.02em; margin:0 0 4px; }
+  .sub { margin:0 0 1rem; color:var(--ucjc-muted, #5a6a76); font-size:0.9rem; }
+  .box { background:var(--ucjc-panel, #fbfcfb); border:1px solid var(--ucjc-edge, #d3dcdf); border-radius:var(--ucjc-radius, 6px); padding:var(--ucjc-space-lg, 1.25rem); }
+  .lista { max-height:240px; overflow-y:auto; border-bottom:1px solid var(--ucjc-edge, #d3dcdf); }
   table { width:100%; border-collapse:collapse; }
-  th { position:sticky; top:0; background:#fff; text-align:left; font-size:13px; color:#555; border-bottom:1px solid #d5d9e0; padding:6px 4px; }
-  td { padding:8px 4px; border-bottom:1px solid #eee; vertical-align:middle; }
+  th { position:sticky; top:0; background:var(--ucjc-panel, #fbfcfb); text-align:left; font-size:0.78rem; letter-spacing:0.04em; text-transform:uppercase; color:var(--ucjc-muted, #5a6a76); border-bottom:1px solid var(--ucjc-edge, #d3dcdf); padding:6px 4px; }
+  td { padding:8px 4px; border-bottom:1px solid var(--ucjc-mist, #e6ece8); vertical-align:middle; }
   .r { text-align:right; }
-  .ud { display:block; font-size:12px; color:#666; }
+  .ud { display:block; font-size:0.78rem; color:var(--ucjc-muted, #5a6a76); }
   .cant { display:inline-flex; align-items:center; gap:6px; }
-  .cant button { width:30px; height:30px; padding:0; border-radius:50%; font-size:16px; line-height:1; }
-  .quitar { padding:2px 8px; font-size:13px; }
-  .vacio { color:#555; font-style:italic; text-align:center; padding:18px 4px; }
-  .total { text-align:right; font-size:18px; margin:14px 0; }
-  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  button { font:inherit; font-size:15px; padding:8px 16px; border:1px solid #c4c4c4; border-radius:8px; background:#ececec; color:#222; cursor:pointer; }
-  button.main { background:#1f3a63; color:#fff; border-color:#1f3a63; margin-left:auto; }
-  button:disabled { background:#e6e6e6; color:#6b6b6b; border-color:#d0d0d0; cursor:not-allowed; }
-  button:focus-visible { outline:3px solid #f2a900; outline-offset:2px; }
-  .motivo { margin:10px 0 0; font-size:14px; color:#6b3d00; text-align:right; }
-  .ok { margin:12px 0 0; font-size:14px; color:#1d6b2f; min-height:1.2em; }
+  .cant button { width:30px; height:30px; padding:0; border-radius:50%; font-size:1rem; line-height:1; }
+  .quitar { padding:2px 8px; font-size:0.8rem; }
+  .vacio { color:var(--ucjc-muted, #5a6a76); font-style:italic; text-align:center; padding:18px 4px; }
+  .total { text-align:right; font-size:1.1rem; margin:14px 0; color:var(--ucjc-brand, #0b3d4a); }
+  .row { display:flex; flex-wrap:wrap; gap:var(--ucjc-space, 0.75rem); align-items:center; }
+  button { font:inherit; font-size:0.9rem; }
+  button.main { margin-left:auto; }
+  button:disabled { opacity:0.55; cursor:not-allowed; }
+  .motivo { margin:10px 0 0; font-size:0.9rem; color:var(--ucjc-warn, #8a3a3a); text-align:right; }
+  .ok { margin:12px 0 0; font-size:0.9rem; color:var(--ucjc-leaf, #2f6f4e); min-height:1.2em; }
+  /* Respaldo si campus.css no se ha cargado: los botones siguen siendo legibles. */
+  button:not(.ucjc-btn) { padding:0.45rem 0.9rem; border:1px solid var(--ucjc-edge, #c4c4c4); border-radius:var(--ucjc-radius, 6px); background:var(--ucjc-panel, #fbfcfb); color:var(--ucjc-brand, #0b3d4a); cursor:pointer; }
 `;
 
 class UcjcCompra extends HTMLElement {
@@ -77,6 +81,8 @@ class UcjcCompra extends HTMLElement {
   connectedCallback() {
     // Corrección: el shell puede quitar y volver a poner el elemento; attachShadow dos veces lanza error.
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    // Contrato presentacion-campus@1: las clases .ucjc-* se entregan una vez; sobreviven a innerHTML.
+    window.ucjcCampus?.adoptar?.(this.shadowRoot);
     window.addEventListener(EVT_ADD, this.#onAdd);
     window.addEventListener(EVT_SES, this.#onSes);
     this.#pintar();
@@ -109,7 +115,8 @@ class UcjcCompra extends HTMLElement {
       total: Number(this.#total().toFixed(2)),
       lineas,
     };
-    window.dispatchEvent(new CustomEvent(EVT_PED, { detail }));
+    if (window.ucjcCampus) window.ucjcCampus.emitir(EVT_PED, detail);
+    else window.dispatchEvent(new CustomEvent(EVT_PED, { detail }));
     this.#lineas = [];
     this.#flash = `Pedido ${pedidoId} confirmado (${euros(detail.total)})`;
     this.#pintar();
@@ -135,12 +142,12 @@ class UcjcCompra extends HTMLElement {
             return `<tr>
               <td>${n}<span class="ud">${euros(l.precio)} / ud.</span></td>
               <td class="r"><span class="cant">
-                <button type="button" data-menos="${id}" aria-label="Quitar una unidad de ${n}">−</button>
+                <button type="button" class="ucjc-btn" data-menos="${id}" aria-label="Quitar una unidad de ${n}">−</button>
                 <span>${l.cantidad}</span>
-                <button type="button" data-mas="${id}" aria-label="Añadir una unidad de ${n}">+</button>
+                <button type="button" class="ucjc-btn" data-mas="${id}" aria-label="Añadir una unidad de ${n}">+</button>
               </span></td>
               <td class="r">${euros(l.precio * l.cantidad)}</td>
-              <td class="r"><button type="button" class="quitar" data-quitar="${id}" aria-label="Quitar ${n} del carrito">Quitar</button></td>
+              <td class="r"><button type="button" class="ucjc-btn quitar" data-quitar="${id}" aria-label="Quitar ${n} del carrito">Quitar</button></td>
             </tr>`;
           })
           .join('')
@@ -152,7 +159,7 @@ class UcjcCompra extends HTMLElement {
         <h1>UCJC Compra</h1>
         <span class="chip ${this.#usuarioId ? '' : 'sin'}">${this.#usuarioId ? `Sesión: ${esc(this.#usuarioId)}` : 'Sin sesión'}</span>
       </header>
-      <main>
+      <main><div class="carrito">
         <ol class="pasos" aria-label="Progreso de la compra">
           <li class="${hay ? 'hecho' : ''}">1. Carrito</li>
           <li class="${this.#usuarioId ? 'hecho' : ''}">2. Sesión</li>
@@ -167,13 +174,13 @@ class UcjcCompra extends HTMLElement {
           </table></div>
           <p class="total"><b>Total: <span data-total>${euros(this.#total())}</span></b></p>
           <div class="row">
-            <button type="button" data-a="vaciar" ${hay ? '' : 'disabled'}>Vaciar</button>
-            <button type="button" data-a="ok" class="main" ${motivo ? 'disabled aria-describedby="motivo"' : ''}>Confirmar pedido</button>
+            <button type="button" class="ucjc-btn" data-a="vaciar" ${hay ? '' : 'disabled'}>Vaciar</button>
+            <button type="button" data-a="ok" class="ucjc-btn ucjc-btn-primary main" ${motivo ? 'disabled aria-describedby="motivo"' : ''}>Confirmar pedido</button>
           </div>
           ${motivo ? `<p id="motivo" class="motivo">${motivo}</p>` : ''}
           <p class="ok" role="status">${esc(this.#flash)}</p>
         </div>
-      </main>`;
+      </div></main>`;
 
     const r = this.shadowRoot;
     r.querySelector('[data-a="ok"]').onclick = () => this.#confirmar();
