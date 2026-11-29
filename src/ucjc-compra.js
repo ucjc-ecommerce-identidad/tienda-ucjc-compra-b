@@ -3,6 +3,9 @@
 const EVT_ADD = 'ucjc:descubrimiento:anadir-al-carrito@1';
 const EVT_SES = 'ucjc:identidad:sesion-cambiada@1';
 const EVT_PED = 'ucjc:compra:pedido-confirmado@1';
+// Black Friday (contrato en `propuesto` desde el 23/11): solo se escucha para mostrar un aviso.
+// No cambia el carrito, los precios ni el pedido-confirmado@1.
+const EVT_CAMP = 'ucjc:descubrimiento:campana-cambiada@1';
 
 const euros = (n) => `${n.toFixed(2).replace('.', ',')} €`;
 // El nombre del producto viene de otra pieza: se escapa antes de meterlo en innerHTML.
@@ -41,6 +44,7 @@ const css = `
   button.main { margin-left:auto; }
   button:disabled { opacity:0.55; cursor:not-allowed; }
   .motivo { margin:10px 0 0; font-size:0.9rem; color:var(--ucjc-warn, #8a3a3a); text-align:right; }
+  .campana { margin:0 0 14px; padding:10px 14px; border-radius:var(--ucjc-radius, 6px); background:#111; color:#ffd400; font-weight:700; text-align:center; }
   .ok { margin:12px 0 0; font-size:0.9rem; color:var(--ucjc-leaf, #2f6f4e); min-height:1.2em; }
   /* Respaldo si campus.css no se ha cargado: los botones siguen siendo legibles. */
   button:not(.ucjc-btn) { padding:0.45rem 0.9rem; border:1px solid var(--ucjc-edge, #c4c4c4); border-radius:var(--ucjc-radius, 6px); background:var(--ucjc-panel, #fbfcfb); color:var(--ucjc-brand, #0b3d4a); cursor:pointer; }
@@ -50,6 +54,7 @@ class UcjcCompra extends HTMLElement {
   #lineas = [];
   #usuarioId = null;
   #flash = '';
+  #campana = null; // { codigo, etiqueta } mientras haya una campaña encendida
 
   #onAdd = (e) => {
     const d = e.detail || {};
@@ -78,6 +83,16 @@ class UcjcCompra extends HTMLElement {
     this.#pintar();
   };
 
+  #onCamp = (e) => {
+    const d = e.detail || {};
+    // Payload que no cumple el contrato (activa no booleana): se ignora y se queda como estaba.
+    if (typeof d.activa !== 'boolean') return;
+    this.#campana = d.activa
+      ? { codigo: String(d.codigo ?? ''), etiqueta: String(d.etiqueta || d.codigo || 'Campaña activa') }
+      : null;
+    this.#pintar();
+  };
+
   connectedCallback() {
     // Corrección: el shell puede quitar y volver a poner el elemento; attachShadow dos veces lanza error.
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
@@ -85,12 +100,14 @@ class UcjcCompra extends HTMLElement {
     window.ucjcCampus?.adoptar?.(this.shadowRoot);
     window.addEventListener(EVT_ADD, this.#onAdd);
     window.addEventListener(EVT_SES, this.#onSes);
+    window.addEventListener(EVT_CAMP, this.#onCamp);
     this.#pintar();
   }
 
   disconnectedCallback() {
     window.removeEventListener(EVT_ADD, this.#onAdd);
     window.removeEventListener(EVT_SES, this.#onSes);
+    window.removeEventListener(EVT_CAMP, this.#onCamp);
   }
 
   #total() {
@@ -160,6 +177,7 @@ class UcjcCompra extends HTMLElement {
         <span class="chip ${this.#usuarioId ? '' : 'sin'}">${this.#usuarioId ? `Sesión: ${esc(this.#usuarioId)}` : 'Sin sesión'}</span>
       </header>
       <main><div class="carrito">
+        ${this.#campana ? `<p class="campana" role="status" data-campana="${esc(this.#campana.codigo)}">${esc(this.#campana.etiqueta)}</p>` : ''}
         <ol class="pasos" aria-label="Progreso de la compra">
           <li class="${hay ? 'hecho' : ''}">1. Carrito</li>
           <li class="${this.#usuarioId ? 'hecho' : ''}">2. Sesión</li>
