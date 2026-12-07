@@ -24,7 +24,7 @@ describe('ucjc-compra (Compra B, sobre el código de Compra A)', () => {
   });
 
   it('exporta los metadatos de carga de Compra', () => {
-    expect(mod).toEqual({ nombre: 'compra', version: '0.3.1' });
+    expect(mod).toEqual({ nombre: 'compra', version: '0.3.2' });
     expect(customElements.get('ucjc-compra')).toBeDefined();
   });
 
@@ -153,5 +153,22 @@ describe('ucjc-compra (Compra B, sobre el código de Compra A)', () => {
     expect(d.total).toBe(19.99);
     window.removeEventListener(PED, spy);
     emitir(CAMP, { ...bf, activa: false });
+  });
+});
+
+describe('presentacion-campus@1', () => {
+  it('ningún color escrito a mano fuera de los valores de reserva', async () => {
+    const { readFileSync } = await import('node:fs');
+    const texto = readFileSync(`${process.cwd()}/src/ucjc-compra.js`, 'utf8');
+    const sinReservas = texto.replace(/var\(--ucjc-[a-z-]+,\s*#[0-9a-f]{3,8}\)/gi, '');
+    expect(sinReservas.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
+  });
+
+  it('sin campus avisa y sigue funcionando', () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    document.body.innerHTML = '';
+    document.body.appendChild(document.createElement('ucjc-compra'));
+    expect(aviso).toHaveBeenCalledWith(expect.stringContaining('sin campus'));
+    aviso.mockRestore();
   });
 });
