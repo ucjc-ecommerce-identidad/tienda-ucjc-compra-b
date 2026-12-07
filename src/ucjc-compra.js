@@ -44,7 +44,7 @@ const css = `
   button.main { margin-left:auto; }
   button:disabled { opacity:0.55; cursor:not-allowed; }
   .motivo { margin:10px 0 0; font-size:0.9rem; color:var(--ucjc-warn, #8a3a3a); text-align:right; }
-  .campana { margin:0 0 14px; padding:10px 14px; border-radius:var(--ucjc-radius, 6px); background:#111; color:#ffd400; font-weight:700; text-align:center; }
+  .campana { margin:0 0 14px; padding:10px 14px; border-radius:var(--ucjc-radius, 6px); background:var(--ucjc-ink, #1a242c); color:var(--ucjc-panel, #fbfcfb); font-weight:700; text-align:center; }
   .ok { margin:12px 0 0; font-size:0.9rem; color:var(--ucjc-leaf, #2f6f4e); min-height:1.2em; }
   /* Respaldo si campus.css no se ha cargado: los botones siguen siendo legibles. */
   button:not(.ucjc-btn) { padding:0.45rem 0.9rem; border:1px solid var(--ucjc-edge, #c4c4c4); border-radius:var(--ucjc-radius, 6px); background:var(--ucjc-panel, #fbfcfb); color:var(--ucjc-brand, #0b3d4a); cursor:pointer; }
@@ -96,6 +96,8 @@ class UcjcCompra extends HTMLElement {
   connectedCallback() {
     // Corrección: el shell puede quitar y volver a poner el elemento; attachShadow dos veces lanza error.
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    // Contrato presentacion-campus@1 (regla 7): sin campus (demo, tests) sigue con los valores de reserva.
+    if (window.ucjcCampus?.version !== '1') console.warn('[compra] sin campus: uso los valores de reserva y window.dispatchEvent');
     // Contrato presentacion-campus@1: las clases .ucjc-* se entregan una vez; sobreviven a innerHTML.
     window.ucjcCampus?.adoptar?.(this.shadowRoot);
     window.addEventListener(EVT_ADD, this.#onAdd);
