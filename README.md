@@ -3,13 +3,13 @@
 Segunda versión de la pieza **Compra** de la Tienda UCJC (prueba A/B del shell). La mantiene el equipo Identidad.
 Compra A es [`tienda-ucjc-compra/tienda-ucjc-compra`](https://github.com/tienda-ucjc-compra/tienda-ucjc-compra).
 
-**Release vigente: `v0.3.2`** · para el shell: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.3.2/remote.js · página propia: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.3.2/
+**Release vigente: `v0.4.0`** · para el shell: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.0/remote.js · página propia: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.0/
 
 Custom element: `<ucjc-compra>` (el mismo que Compra A, para que el shell pueda cambiar una por otra sin romper nada).
 
 ## Qué cambia respecto a Compra A
 
-Compra B **parte del código de Compra A** (lo que la tienda carga hoy: `gh-pages`, `v0.2.0/remote.js`, rediseño del 17/11; ver el primer commit de este repo) y lo mejora sin tocar etiqueta ni eventos:
+Compra B **parte del código de Compra A** (lo que la tienda carga hoy: `gh-pages`, `v0.2.0/remote.js`, rediseño del 17/11; ver el primer commit de este repo) y lo mejora con la misma etiqueta y los mismos contratos:
 
 | Compra A | Compra B |
 |---|---|
@@ -32,16 +32,36 @@ Compra B **parte del código de Compra A** (lo que la tienda carga hoy: `gh-page
 | Fernando Melero Muñoz | fmeleromunoz@gmail.com | [@FerMelero](https://github.com/FerMelero) |
 | Giordano Fabio Castilla García | giordano.fcg@gmail.com | [@Giordano-jpg](https://github.com/Giordano-jpg) |
 
-## Eventos (contratos `@1` firmados en [tienda-ucjc-contratos](https://github.com/cesar-andress/tienda-ucjc-contratos))
+## Eventos (todos `firmado` en [tienda-ucjc-contratos](https://github.com/cesar-andress/tienda-ucjc-contratos) `v0.2.16`)
 
-| Evento | Rol | Uso |
+### Emite
+
+| Evento | Cuándo | `detail` |
 |---|---|---|
-| `ucjc:identidad:sesion-cambiada@1` | escucha | Guarda `usuario.id`; solo deja confirmar si `autenticado === true` |
-| `ucjc:descubrimiento:anadir-al-carrito@1` | escucha | Añade la línea (o suma cantidad si el producto ya está) |
-| `ucjc:compra:pedido-confirmado@1` | emite | `pedidoId`, `usuarioId`, `creadoEn`, `total`, `lineas[]` |
-| `ucjc:descubrimiento:campana-cambiada@1` (`propuesto`, Black Friday) | escucha | Desde v0.3.0: con `activa: true` muestra `etiqueta` en un aviso sobre el carrito; con `false` lo quita. No toca precios, carrito ni `pedido-confirmado@1`. Si `activa` no es booleano, se ignora |
+| `ucjc:compra:pedido-confirmado@2` | Al pulsar «Confirmar pedido» (se manda antes que el `@1`) | `pedidoId`, `usuarioId`, `creadoEn`, `total` y `lineas[]` en la moneda del catálogo, `moneda`, y `campaña` si hay una encendida |
+| `ucjc:compra:pedido-confirmado@1` | A la vez que el `@2`, para quien solo escuche este | Igual que antes: importes en euros, sin `moneda` |
+| `ucjc:compra:carrito-cambiado@1` | Al cargar la pieza y tras añadir, cambiar cantidad, quitar, vaciar o confirmar | `lineas[]` (`productoId`, `nombre`, `precio`, `cantidad`), `totalLineas`, `momento` |
+| `ucjc:compra:checkout-iniciado@1` | Al pulsar «Ir a pagar» con al menos un producto (nunca con el carrito vacío; no hace falta sesión) | `totalLineas`, `totalImporte`, `moneda`, `momento` |
 
-Si Descubrimiento emite el estado de la campaña antes de que Compra B esté cargada, Compra B no lo ve y arranca sin aviso hasta el siguiente cambio: el contrato no tiene forma de consultar el estado actual.
+### Escucha
+
+| Evento | Qué se ve en Compra B |
+|---|---|
+| `ucjc:identidad:sesion-cambiada@1` | Chip «Sesión: …» / «Sin sesión»; solo deja confirmar si `autenticado === true` y usa `usuario.id` |
+| `ucjc:descubrimiento:anadir-al-carrito@1` | Añade la línea (o suma cantidad si el producto ya está) |
+| `ucjc:descubrimiento:campana-cambiada@1` | Con `activa: true` muestra `etiqueta` en un aviso sobre el carrito; con `false` lo quita. Si `activa` no es booleano, se ignora |
+| `ucjc:descubrimiento:moneda-cambiada@1` | Chip «Moneda: USD» y todos los importes convertidos (EUR, USD o GBP); otra moneda se ignora |
+| `ucjc:identidad:preferencias-cambiadas@1` | Textos en español o inglés (otros idiomas: textos en español e importes al estilo de ese idioma) y modo compacto con `densidad: "compacta"` |
+| `ucjc:descubrimiento:seleccion-cambiada@1` | Bloque «Estás viendo: …» con el botón «Añadir {producto} · {precio}»; con `productoId: null` desaparece |
+| `ucjc:datos:lista-pedidos-cambiada@1` | Tras confirmar: «Tu pedido ya está en Mis pedidos (N pedidos)»; con logout (`usuarioId: null`) se quita |
+
+Todos los listeners se ponen en `window` al montar la pieza y se quitan en `disconnectedCallback`. Con el shell se emite con `ucjcCampus.emitir`; sin él, con `window.dispatchEvent`.
+
+### Supuestos y lo que falta
+
+- **Tipo de cambio.** `anadir-al-carrito@1` manda el precio en euros aunque el catálogo esté en otra moneda, y ningún contrato fija el tipo. Compra B usa USD 1,10 (el de los catálogos de Descubrimiento: 19,99 € → 21,99 US$) y GBP 0,85 (provisional). `carrito-cambiado@1` manda los precios tal como llegaron de `anadir-al-carrito@1`.
+- **Orden de carga.** El shell carga Compra después de Identidad y Descubrimiento, así que Compra B no oye la moneda, la campaña ni las preferencias que esas piezas mandan al cargar: arranca en EUR, sin campaña y en español hasta el primer cambio.
+- Solo hay textos en español e inglés.
 
 ## Cómo arrancarlo
 
