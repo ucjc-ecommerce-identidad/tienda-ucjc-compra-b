@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tienda UCJC · Compra B (página propia)</title>
+    <link rel="stylesheet" href="./comun/campus.css" />
+    <script src="./comun/campus.js"></script>
+    <style>
+      /* scrollbar-gutter: la barra de desplazamiento tiene su hueco desde el principio y no empuja la página al aparecer. */
+      html { scrollbar-gutter: stable; }
+      body { margin: 0; padding: 1.5rem; font: 15px/1.45 var(--ucjc-font-sans, system-ui, sans-serif); color: var(--ucjc-ink, #1d2b22); background: var(--ucjc-fog, #fafafa); }
+      main { display: grid; gap: 1.25rem; max-width: 84rem; margin: 0 auto; }
+      /* La pieza a la izquierda y el registro de eventos a la derecha: el registro crece sin mover la pieza. */
+      .demo { display: grid; gap: 1.25rem; align-items: start; }
+      @media (min-width: 90rem) { .demo { grid-template-columns: minmax(0, 1fr) 22rem; } .demo section { position: sticky; top: 1rem; } }
+      h1 { margin: 0; font-size: 1.25rem; }
+      p { margin: 0; color: #4a5a50; }
+      .sim { display: flex; flex-wrap: wrap; gap: .5rem; }
+      .sim button { font: inherit; padding: .4rem .7rem; border: 1px solid #b7c7bc; border-radius: 8px; background: #fff; cursor: pointer; }
+      pre { margin: .5rem 0 0; padding: .75rem; background: #fff; border: 1px solid #d8e2db; border-radius: 8px; font-size: 12px; white-space: pre-wrap; min-height: 4rem; max-height: 70vh; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Compra B · página propia</h1>
+      <p>Carga el mismo <code>remote.js</code> que usaría el shell. Los botones simulan a Identidad, Descubrimiento y Datos con los eventos firmados.</p>
+      <div class="sim" aria-label="Simular otras piezas">
+        <button type="button" data-sim="entrar">Simular login (u-demo)</button>
+        <button type="button" data-sim="salir">Simular logout</button>
+        <button type="button" data-sim="camiseta">Añadir «Camiseta» 19,99 €</button>
+        <button type="button" data-sim="taza">Añadir «Taza» 7,50 €</button>
+        <button type="button" data-sim="cuaderno">Añadir «Cuaderno A4» 4,50 €</button>
+        <button type="button" data-sim="usd">Moneda USD</button>
+        <button type="button" data-sim="eur">Moneda EUR</button>
+        <button type="button" data-sim="en">Preferencias: inglés, compacta</button>
+        <button type="button" data-sim="es">Preferencias: español, cómoda</button>
+        <button type="button" data-sim="ficha">Abrir ficha «Sudadera»</button>
+        <button type="button" data-sim="cerrar">Cerrar ficha</button>
+        <button type="button" data-sim="lista">Datos: lista con el último pedido</button>
+        <button type="button" data-sim="bf">Campaña Black Friday: encender</button>
+        <button type="button" data-sim="nobf">Campaña: apagar</button>
+      </div>
+      <div class="demo">
+        <ucjc-compra></ucjc-compra>
+        <section>
+          <p>Eventos que emite Compra B (el último arriba):</p>
+          <pre id="log"></pre>
+        </section>
+      </div>
+    </main>
+    <script type="module">
+      const emitir = (t, detail) => window.dispatchEvent(new CustomEvent(t, { detail }));
+      const SES = 'ucjc:identidad:sesion-cambiada@1';
+      const ADD = 'ucjc:descubrimiento:anadir-al-carrito@1';
+      const sims = {
+        entrar: () => emitir(SES, { autenticado: true, usuario: { id: 'u-demo', email: 'demo@alumno.ucjc.edu', nombre: 'Usuario demo' }, momento: new Date().toISOString() }),
+        salir: () => emitir(SES, { autenticado: false, usuario: null, momento: new Date().toISOString() }),
+        camiseta: () => emitir(ADD, { productoId: 'prod-101', nombre: 'Camiseta', precio: 19.99, cantidad: 1 }),
+        taza: () => emitir(ADD, { productoId: 'prod-202', nombre: 'Taza', precio: 7.5, cantidad: 1 }),
+        cuaderno: () => emitir(ADD, { productoId: 'prod-404', nombre: 'Cuaderno A4', precio: 4.5, cantidad: 1 }),
+        usd: () => emitir('ucjc:descubrimiento:moneda-cambiada@1', { moneda: 'USD', momento: new Date().toISOString() }),
+        eur: () => emitir('ucjc:descubrimiento:moneda-cambiada@1', { moneda: 'EUR', momento: new Date().toISOString() }),
+        en: () => emitir('ucjc:identidad:preferencias-cambiadas@1', { idioma: 'en', densidad: 'compacta', momento: new Date().toISOString() }),
+        es: () => emitir('ucjc:identidad:preferencias-cambiadas@1', { idioma: 'es', densidad: 'comoda', momento: new Date().toISOString() }),
+        ficha: () => emitir('ucjc:descubrimiento:seleccion-cambiada@1', { productoId: 'prod-303', nombre: 'Sudadera', precio: 39.95, momento: new Date().toISOString() }),
+        cerrar: () => emitir('ucjc:descubrimiento:seleccion-cambiada@1', { productoId: null, nombre: null, precio: null, momento: new Date().toISOString() }),
+        bf: () => emitir('ucjc:descubrimiento:campana-cambiada@1', { activa: true, codigo: 'black-friday-2026', etiqueta: 'Black Friday UCJC', momento: new Date().toISOString() }),
+        nobf: () => emitir('ucjc:descubrimiento:campana-cambiada@1', { activa: false, codigo: 'black-friday-2026', etiqueta: 'Black Friday UCJC', momento: new Date().toISOString() }),
+        lista: () => emitir('ucjc:datos:lista-pedidos-cambiada@1', { usuarioId: 'u-demo', totalPedidos: 1, ultimoPedidoId: ultimoPedido, momento: new Date().toISOString() }),
+      };
+      let ultimoPedido = null;
+      document.querySelectorAll('[data-sim]').forEach((b) => (b.onclick = sims[b.dataset.sim]));
+      const log = document.getElementById('log');
+      for (const nombre of ['pedido-confirmado@2', 'pedido-confirmado@1', 'carrito-cambiado@1', 'checkout-iniciado@1']) {
+        window.addEventListener(`ucjc:compra:${nombre}`, (e) => {
+          if (nombre === 'pedido-confirmado@2') ultimoPedido = e.detail.pedidoId;
+          log.textContent = `${e.type}\n${JSON.stringify(e.detail, null, 2)}\n\n${log.textContent}`;
+        });
+      }
+      const { default: meta } = await import('./remote.js');
+      document.title += ` · v${meta.version}`;
+    </script>
+  </body>
+</html>
