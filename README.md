@@ -3,7 +3,9 @@
 Segunda versión de la pieza **Compra** de la Tienda UCJC (prueba A/B del shell). La mantiene el equipo Identidad.
 Compra A es [`tienda-ucjc-compra/tienda-ucjc-compra`](https://github.com/tienda-ucjc-compra/tienda-ucjc-compra).
 
-**Release vigente: `v0.4.0`** · para el shell: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.0/remote.js · página propia: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.0/
+**Release vigente: `v0.4.1`** · para el shell: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.1/remote.js · página propia: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.1/
+
+`v0.4.1` solo cambia el aspecto respecto a `v0.4.0` (carrito, pago y confirmación rediseñados, con resumen del pedido y sin scroll lateral en el móvil): emite y escucha los mismos eventos con los mismos datos.
 
 Custom element: `<ucjc-compra>` (el mismo que Compra A, para que el shell pueda cambiar una por otra sin romper nada).
 
@@ -20,7 +22,7 @@ Compra B **parte del código de Compra A** (lo que la tienda carga hoy: `gh-page
 | Nombre del producto metido en HTML sin escapar | Escapado (un nombre con `<img>` se ve como texto) |
 | `attachShadow` en cada `connectedCallback`: falla si el shell mueve el elemento | Se crea una sola vez |
 | Tras cerrar sesión sigue visible el pedido del usuario anterior | Se limpia al cambiar de usuario |
-| — | Pasos Carrito · Sesión · Confirmar, foco visible y avisos con `role="status"` |
+| — | Pasos Carrito · Pago · Confirmado, foco visible y avisos con `role="status"` |
 
 ## Equipo
 
