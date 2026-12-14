@@ -28,7 +28,7 @@ describe('ucjc-compra (Compra B, sobre el código de Compra A)', () => {
   });
 
   it('exporta los metadatos de carga de Compra', () => {
-    expect(mod).toEqual({ nombre: 'compra', version: '0.4.1' });
+    expect(mod).toEqual({ nombre: 'compra', version: '0.5.0' });
     expect(customElements.get('ucjc-compra')).toBeDefined();
   });
 
@@ -334,5 +334,102 @@ describe('v0.4.0: @2, moneda y los cinco contratos del 09/12', () => {
     expect($('[data-moneda]').textContent).toContain('EUR');
     expect($('h2').textContent).toBe('Carrito');
     expect($('[data-seleccion]')).toBeNull();
+  });
+});
+
+describe('v0.5.0: mesa del 14/12 (carrito mono-moneda, carrito@2, anadir@2, lista@2)', () => {
+  const MONEDA = 'ucjc:descubrimiento:moneda-cambiada@1';
+  const ADD2 = 'ucjc:descubrimiento:anadir-al-carrito@2';
+  const CARRITO = 'ucjc:compra:carrito-cambiado@1';
+  const CARRITO2 = 'ucjc:compra:carrito-cambiado@2';
+  const LISTA2 = 'ucjc:datos:lista-pedidos-cambiada@2';
+  const momento = '2026-12-14T16:00:00+01:00';
+  const esISO = (t) => new Date(t).toISOString() === t;
+
+  let el;
+  let oidos;
+  const $ = (s) => el.shadowRoot.querySelector(s);
+  const de = (tipo) => oidos.filter((e) => e.type === tipo).map((e) => e.detail);
+  const oir = (e) => oidos.push({ type: e.type, detail: e.detail });
+  const TIPOS = [CARRITO, CARRITO2];
+  const lista2 = (d) => emitir(LISTA2, { usuarioId: 'u-demo', totalPedidos: 1, ultimoPedidoId: null, momento, causa: 'pedido', ...d });
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    el = document.createElement('ucjc-compra');
+    document.body.appendChild(el);
+    salir();
+    emitir(MONEDA, { moneda: 'EUR', momento });
+    oidos = [];
+    TIPOS.forEach((t) => window.addEventListener(t, oir));
+    return () => TIPOS.forEach((t) => window.removeEventListener(t, oir));
+  });
+
+  it('al cambiar la moneda vuelve a mandar carrito-cambiado@1 y @2 (y no si llega la misma moneda)', () => {
+    emitir(ADD, camiseta);
+    oidos = [];
+    emitir(MONEDA, { moneda: 'USD', momento });
+    expect(de(CARRITO)).toHaveLength(1);
+    expect(de(CARRITO2)).toHaveLength(1);
+    emitir(MONEDA, { moneda: 'USD', momento });
+    emitir(MONEDA, { moneda: 'XXX', momento });
+    expect(de(CARRITO2)).toHaveLength(1);
+  });
+
+  it('carrito-cambiado@2: detail con moneda y los precios reexpresados en esa moneda', () => {
+    emitir(ADD, { ...camiseta, cantidad: 2 });
+    let d = de(CARRITO2).at(-1);
+    expect(Object.keys(d).sort()).toEqual(['lineas', 'momento', 'moneda', 'totalLineas']);
+    expect(d).toMatchObject({ moneda: 'EUR', totalLineas: 2, lineas: [{ productoId: 'p-1', nombre: 'Camiseta', precio: 19.99, cantidad: 2 }] });
+    expect(esISO(d.momento)).toBe(true);
+    emitir(MONEDA, { moneda: 'USD', momento });
+    d = de(CARRITO2).at(-1);
+    expect(d).toMatchObject({ moneda: 'USD', totalLineas: 2, lineas: [{ productoId: 'p-1', precio: 21.99, cantidad: 2 }] });
+    // El @1 no cambia de forma: precios en euros y sin moneda.
+    expect(de(CARRITO).at(-1)).toEqual({ lineas: [{ productoId: 'p-1', nombre: 'Camiseta', precio: 19.99, cantidad: 2 }], totalLineas: 2, momento: d.momento });
+  });
+
+  it('escenario camiseta (Opción A): EUR → USD → EUR añadiendo la misma camiseta da 1 línea con cantidad 3', () => {
+    emitir(ADD, camiseta);
+    emitir(MONEDA, { moneda: 'USD', momento });
+    emitir(ADD2, { ...camiseta, precio: 21.99, moneda: 'USD' });
+    emitir(MONEDA, { moneda: 'EUR', momento });
+    emitir(ADD, camiseta);
+    const d = de(CARRITO2).at(-1);
+    expect(d).toMatchObject({ moneda: 'EUR', totalLineas: 3, lineas: [{ productoId: 'p-1', precio: 19.99, cantidad: 3 }] });
+    expect(el.shadowRoot.querySelectorAll('tr[data-fila]')).toHaveLength(1);
+    expect($('[data-total]').textContent).toBe('59,97 €');
+  });
+
+  it('anadir-al-carrito@1 y @2 del mismo clic cuentan una sola vez; dos clics cuentan dos', async () => {
+    const clic = () => {
+      emitir(ADD, camiseta);
+      emitir(ADD2, { ...camiseta, precio: 19.99, moneda: 'EUR' });
+    };
+    clic();
+    expect(de(CARRITO2).at(-1).totalLineas).toBe(1);
+    await new Promise((r) => setTimeout(r, 0));
+    clic();
+    expect(de(CARRITO2).at(-1).totalLineas).toBe(2);
+  });
+
+  it('anadir-al-carrito@2 sin una moneda del contrato se ignora', () => {
+    emitir(ADD2, { ...camiseta, moneda: 'XXX' });
+    expect($('.vacio')).not.toBeNull();
+  });
+
+  it('lista-pedidos-cambiada@2: ignora una revision igual o menor (eco viejo) y sigue el aviso visible', () => {
+    entrar();
+    lista2({ totalPedidos: 3, revision: 5 });
+    expect($('[data-lista]').textContent).toContain('3 pedidos');
+    lista2({ totalPedidos: 1, revision: 4 });
+    lista2({ totalPedidos: 1, revision: 5 });
+    expect($('[data-lista]').textContent).toContain('3 pedidos');
+    lista2({ totalPedidos: 4, revision: 6 });
+    expect($('[data-lista]').textContent).toContain('4 pedidos');
+    // Tras logout llega la serie de usuarioId null, con su propio contador: quita el aviso.
+    salir();
+    lista2({ usuarioId: null, totalPedidos: 0, causa: 'logout', revision: 1 });
+    expect($('[data-lista]')).toBeNull();
   });
 });

@@ -3,21 +3,26 @@
 
 // Escucha (firmados en tienda-ucjc-contratos)
 const EVT_ADD = 'ucjc:descubrimiento:anadir-al-carrito@1';
+const EVT_ADD2 = 'ucjc:descubrimiento:anadir-al-carrito@2';
 const EVT_SES = 'ucjc:identidad:sesion-cambiada@1';
 const EVT_CAMP = 'ucjc:descubrimiento:campana-cambiada@1';
 const EVT_MONEDA = 'ucjc:descubrimiento:moneda-cambiada@1';
 const EVT_PREF = 'ucjc:identidad:preferencias-cambiadas@1';
 const EVT_SEL = 'ucjc:descubrimiento:seleccion-cambiada@1';
 const EVT_LISTA = 'ucjc:datos:lista-pedidos-cambiada@1';
+const EVT_LISTA2 = 'ucjc:datos:lista-pedidos-cambiada@2';
 // Emite
 const EVT_PED = 'ucjc:compra:pedido-confirmado@1';
 const EVT_PED2 = 'ucjc:compra:pedido-confirmado@2';
 const EVT_CARRITO = 'ucjc:compra:carrito-cambiado@1';
+const EVT_CARRITO2 = 'ucjc:compra:carrito-cambiado@2';
 const EVT_CHECKOUT = 'ucjc:compra:checkout-iniciado@1';
 
 // moneda-cambiada@1 solo dice en qué moneda está el catálogo: anadir-al-carrito@1 sigue mandando el precio
 // en euros. Compra convierte para enseñar los importes y para el pedido @2. Ningún contrato fija el tipo:
 // USD 1,10 es el que usan los catálogos de Descubrimiento (19,99 € -> 21,99 US$); GBP 0,85 es provisional.
+// Norma de la mesa del 14/12 (Opción A, carrito-cambiado@2): el carrito es mono-moneda. Por dentro se guarda en
+// euros; al cambiar la moneda del catálogo se reexpresa todo y se vuelve a anunciar (carrito-cambiado@1 y @2).
 export const TASAS = { EUR: 1, USD: 1.1, GBP: 0.85 };
 const redondear = (n) => Math.round(n * 100) / 100;
 
@@ -462,7 +467,9 @@ class UcjcCompra extends HTMLElement {
   #seleccion = null; // { productoId, nombre, precio } mientras haya una ficha abierta en Descubrimiento
   #enPago = false; // checkout-iniciado@1 ya emitido y el pedido sin confirmar
   #ultimoPedidoId = null;
-  #lista = null; // { n, esElUltimo } según lista-pedidos-cambiada@1
+  #lista = null; // { n, esElUltimo } según lista-pedidos-cambiada@1/@2
+  #revisiones = new Map(); // lista-pedidos-cambiada@2: última revision vista por usuarioId (null = tras logout)
+  #ultimoAdd = null; // anadir-al-carrito @1 y @2 del mismo clic: solo cuenta el primero (ver #onAdd)
 
   get #t() {
     return TEXTOS[this.#idioma] ?? TEXTOS.es;
@@ -492,14 +499,35 @@ class UcjcCompra extends HTMLElement {
     this.#carritoCambiado();
   }
 
+  // anadir-al-carrito@1 manda el precio en euros; el @2 lo manda en su campo moneda y aquí se pasa a euros.
+  // Un catálogo puede mandar los dos (@1 y @2) por el mismo clic, uno detrás de otro en la misma tarea: el segundo
+  // se descarta para no sumar dos unidades. Dos clics de verdad nunca caen en la misma tarea.
   #onAdd = (e) => {
     const d = e.detail || {};
     if (!d.productoId) return;
+    const version = e.type === EVT_ADD2 ? 2 : 1;
+    if (version === 2 && !Object.hasOwn(TASAS, d.moneda)) {
+      console.warn(`[compra] ${EVT_ADD2} sin una moneda del contrato; se ignora`, d);
+      return;
+    }
+    const productoId = String(d.productoId);
+    const cantidad = Math.max(1, Number(d.cantidad) || 1);
+    const previo = this.#ultimoAdd;
+    if (previo && previo.version !== version && previo.productoId === productoId && previo.cantidad === cantidad) {
+      this.#ultimoAdd = null;
+      return;
+    }
+    const clic = { version, productoId, cantidad };
+    this.#ultimoAdd = clic;
+    setTimeout(() => {
+      if (this.#ultimoAdd === clic) this.#ultimoAdd = null;
+    }, 0);
+    const precio = Number(d.precio) || 0;
     this.#anadir({
-      productoId: String(d.productoId),
+      productoId,
       nombre: String(d.nombre ?? 'Producto'),
-      precio: Number(d.precio) || 0,
-      cantidad: Math.max(1, Number(d.cantidad) || 1),
+      precio: version === 2 ? precio / TASAS[d.moneda] : precio,
+      cantidad,
     });
   };
 
@@ -525,12 +553,14 @@ class UcjcCompra extends HTMLElement {
 
   #onMoneda = (e) => {
     const m = e.detail?.moneda;
-    if (!Object.hasOwn(TASAS, m)) {
-      console.warn(`[compra] ${EVT_MONEDA} con una moneda que no está en el contrato; se ignora`, e.detail);
-      return;
+    this.#ultimoAdd = null; // un añadir que llegue después de tocar la moneda ya es otro clic
+    if (!Object.hasOwn(TASAS, m)) console.warn(`[compra] ${EVT_MONEDA} con una moneda que no está en el contrato; se ignora`, e.detail);
+    // carrito-cambiado@2 (Opción A): con otra moneda cambian los precios del carrito, así que se reexpresa y se
+    // vuelve a anunciar (@1 y @2). Si llega la misma moneda, no ha cambiado nada.
+    if (Object.hasOwn(TASAS, m) && m !== this.#moneda) {
+      this.#moneda = m;
+      this.#carritoCambiado();
     }
-    this.#moneda = m;
-    this.#pintar();
   };
 
   #onPref = (e) => {
@@ -555,6 +585,13 @@ class UcjcCompra extends HTMLElement {
 
   #onLista = (e) => {
     const d = e.detail || {};
+    // lista-pedidos-cambiada@2: una revision menor o igual que la última vista para ese usuario es un eco viejo.
+    if (e.type === EVT_LISTA2) {
+      const clave = d.usuarioId ?? null;
+      if (!Number.isInteger(d.revision) || d.revision < 1) return;
+      if (d.revision <= (this.#revisiones.get(clave) ?? 0)) return;
+      this.#revisiones.set(clave, d.revision);
+    }
     const n = Number(d.totalPedidos) || 0;
     // Solo la lista del usuario que tiene la sesión en Compra; con logout (usuarioId null) se quita el aviso.
     this.#lista =
@@ -566,12 +603,14 @@ class UcjcCompra extends HTMLElement {
 
   #oyentes = [
     [EVT_ADD, this.#onAdd],
+    [EVT_ADD2, this.#onAdd],
     [EVT_SES, this.#onSes],
     [EVT_CAMP, this.#onCamp],
     [EVT_MONEDA, this.#onMoneda],
     [EVT_PREF, this.#onPref],
     [EVT_SEL, this.#onSel],
     [EVT_LISTA, this.#onLista],
+    [EVT_LISTA2, this.#onLista],
   ];
 
   connectedCallback() {
@@ -606,10 +645,15 @@ class UcjcCompra extends HTMLElement {
   // Emite el estado del carrito (tras cada cambio y al cargar) y repinta.
   #carritoCambiado() {
     if (!this.#lineas.length) this.#enPago = false;
-    emitir(EVT_CARRITO, {
-      lineas: this.#lineas.map(({ productoId, nombre, precio, cantidad }) => ({ productoId, nombre, precio, cantidad })),
+    const momento = new Date().toISOString();
+    const lineas = this.#lineas.map(({ productoId, nombre, precio, cantidad }) => ({ productoId, nombre, precio, cantidad }));
+    // @1: como siempre (precio tal como llegó en euros). @2: una línea por producto, precios en la moneda del catálogo.
+    emitir(EVT_CARRITO, { lineas: lineas.map((l) => ({ ...l, precio: redondear(l.precio) })), totalLineas: this.#totalLineas(), momento });
+    emitir(EVT_CARRITO2, {
+      lineas: lineas.map((l) => ({ ...l, precio: this.#unidad(l.precio) })),
       totalLineas: this.#totalLineas(),
-      momento: new Date().toISOString(),
+      moneda: this.#moneda,
+      momento,
     });
     this.#pintar();
   }
@@ -638,7 +682,7 @@ class UcjcCompra extends HTMLElement {
     if (!this.#enPago || this.#motivo()) return;
     const pedidoId = `PED-${Date.now()}`;
     const creadoEn = new Date().toISOString();
-    const lineas = this.#lineas.map(({ productoId, nombre, precio, cantidad }) => ({ productoId, nombre, precio, cantidad }));
+    const lineas = this.#lineas.map(({ productoId, nombre, precio, cantidad }) => ({ productoId, nombre, precio: redondear(precio), cantidad }));
     const moneda = this.#moneda;
     const detail2 = {
       pedidoId,

@@ -1,3 +1,3 @@
 import './ucjc-compra.js';
 
-export default { nombre: 'compra', version: '0.4.1' };
+export default { nombre: 'compra', version: '0.5.0' };
