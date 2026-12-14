@@ -3,9 +3,9 @@
 Segunda versión de la pieza **Compra** de la Tienda UCJC (prueba A/B del shell). La mantiene el equipo Identidad.
 Compra A es [`tienda-ucjc-compra/tienda-ucjc-compra`](https://github.com/tienda-ucjc-compra/tienda-ucjc-compra).
 
-**Release vigente: `v0.4.1`** · para el shell: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.1/remote.js · página propia: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.4.1/
+**Release vigente: `v0.5.0`** · para el shell: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.5.0/remote.js · página propia: https://ucjc-ecommerce-identidad.github.io/tienda-ucjc-compra-b/v0.5.0/
 
-`v0.4.1` solo cambia el aspecto respecto a `v0.4.0` (carrito, pago y confirmación rediseñados, con resumen del pedido y sin scroll lateral en el móvil): emite y escucha los mismos eventos con los mismos datos.
+`v0.5.0` aplica la norma de la mesa del 14/12 (Opción A, carrito mono-moneda): al cambiar la moneda vuelve a mandar el carrito, emite `carrito-cambiado@2` y escucha `anadir-al-carrito@2` y `lista-pedidos-cambiada@2`. `v0.4.1` fue el rediseño (solo aspecto) de la `v0.4.0`.
 
 Custom element: `<ucjc-compra>` (el mismo que Compra A, para que el shell pueda cambiar una por otra sin romper nada).
 
@@ -34,7 +34,7 @@ Compra B **parte del código de Compra A** (lo que la tienda carga hoy: `gh-page
 | Fernando Melero Muñoz | fmeleromunoz@gmail.com | [@FerMelero](https://github.com/FerMelero) |
 | Giordano Fabio Castilla García | giordano.fcg@gmail.com | [@Giordano-jpg](https://github.com/Giordano-jpg) |
 
-## Eventos (todos `firmado` en [tienda-ucjc-contratos](https://github.com/cesar-andress/tienda-ucjc-contratos) `v0.2.16`)
+## Eventos (todos `firmado` en [tienda-ucjc-contratos](https://github.com/cesar-andress/tienda-ucjc-contratos) `v0.2.17`)
 
 ### Emite
 
@@ -42,7 +42,8 @@ Compra B **parte del código de Compra A** (lo que la tienda carga hoy: `gh-page
 |---|---|---|
 | `ucjc:compra:pedido-confirmado@2` | Al pulsar «Confirmar pedido» (se manda antes que el `@1`) | `pedidoId`, `usuarioId`, `creadoEn`, `total` y `lineas[]` en la moneda del catálogo, `moneda`, y `campaña` si hay una encendida |
 | `ucjc:compra:pedido-confirmado@1` | A la vez que el `@2`, para quien solo escuche este | Igual que antes: importes en euros, sin `moneda` |
-| `ucjc:compra:carrito-cambiado@1` | Al cargar la pieza y tras añadir, cambiar cantidad, quitar, vaciar o confirmar | `lineas[]` (`productoId`, `nombre`, `precio`, `cantidad`), `totalLineas`, `momento` |
+| `ucjc:compra:carrito-cambiado@1` | Al cargar la pieza, tras añadir, cambiar cantidad, quitar, vaciar o confirmar, y al cambiar la moneda | `lineas[]` (`productoId`, `nombre`, `precio` en euros, `cantidad`), `totalLineas`, `momento` |
+| `ucjc:compra:carrito-cambiado@2` | A la vez que el `@1` (también al cambiar la moneda) | Como el `@1` más `moneda`; los `precio` van en esa moneda; una línea por producto |
 | `ucjc:compra:checkout-iniciado@1` | Al pulsar «Ir a pagar» con al menos un producto (nunca con el carrito vacío; no hace falta sesión) | `totalLineas`, `totalImporte`, `moneda`, `momento` |
 
 ### Escucha
@@ -51,17 +52,20 @@ Compra B **parte del código de Compra A** (lo que la tienda carga hoy: `gh-page
 |---|---|
 | `ucjc:identidad:sesion-cambiada@1` | Chip «Sesión: …» / «Sin sesión»; solo deja confirmar si `autenticado === true` y usa `usuario.id` |
 | `ucjc:descubrimiento:anadir-al-carrito@1` | Añade la línea (o suma cantidad si el producto ya está) |
+| `ucjc:descubrimiento:anadir-al-carrito@2` | Igual, con el precio en su `moneda` (se pasa a euros por dentro). Si el catálogo manda `@1` y `@2` por el mismo clic, cuenta una vez |
 | `ucjc:descubrimiento:campana-cambiada@1` | Con `activa: true` muestra `etiqueta` en un aviso sobre el carrito; con `false` lo quita. Si `activa` no es booleano, se ignora |
-| `ucjc:descubrimiento:moneda-cambiada@1` | Chip «Moneda: USD» y todos los importes convertidos (EUR, USD o GBP); otra moneda se ignora |
+| `ucjc:descubrimiento:moneda-cambiada@1` | Chip «Moneda: USD» y todos los importes convertidos (EUR, USD o GBP); vuelve a mandar `carrito-cambiado@1` y `@2`; otra moneda se ignora |
 | `ucjc:identidad:preferencias-cambiadas@1` | Textos en español o inglés (otros idiomas: textos en español e importes al estilo de ese idioma) y modo compacto con `densidad: "compacta"` |
 | `ucjc:descubrimiento:seleccion-cambiada@1` | Bloque «Estás viendo: …» con el botón «Añadir {producto} · {precio}»; con `productoId: null` desaparece |
 | `ucjc:datos:lista-pedidos-cambiada@1` | Tras confirmar: «Tu pedido ya está en Mis pedidos (N pedidos)»; con logout (`usuarioId: null`) se quita |
+| `ucjc:datos:lista-pedidos-cambiada@2` | Lo mismo; ignora un anuncio con `revision` igual o menor que la última vista de ese usuario (eco viejo) |
 
 Todos los listeners se ponen en `window` al montar la pieza y se quitan en `disconnectedCallback`. Con el shell se emite con `ucjcCampus.emitir`; sin él, con `window.dispatchEvent`.
 
 ### Supuestos y lo que falta
 
-- **Tipo de cambio.** `anadir-al-carrito@1` manda el precio en euros aunque el catálogo esté en otra moneda, y ningún contrato fija el tipo. Compra B usa USD 1,10 (el de los catálogos de Descubrimiento: 19,99 € → 21,99 US$) y GBP 0,85 (provisional). `carrito-cambiado@1` manda los precios tal como llegaron de `anadir-al-carrito@1`.
+- **Tipo de cambio.** `anadir-al-carrito@1` manda el precio en euros aunque el catálogo esté en otra moneda, y ningún contrato fija el tipo. Compra B usa USD 1,10 (el de los catálogos de Descubrimiento: 19,99 € → 21,99 US$) y GBP 0,85 (provisional). `carrito-cambiado@1` manda los precios en euros; `carrito-cambiado@2`, en la moneda del catálogo.
+- **Lo que falta.** A 14/12 ningún Descubrimiento ni Datos enchufado emite aún `anadir-al-carrito@2` ni `lista-pedidos-cambiada@2`: esa parte está probada con tests, no en la tienda.
 - **Orden de carga.** El shell carga Compra después de Identidad y Descubrimiento, así que Compra B no oye la moneda, la campaña ni las preferencias que esas piezas mandan al cargar: arranca en EUR, sin campaña y en español hasta el primer cambio.
 - Solo hay textos en español e inglés.
 
