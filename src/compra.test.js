@@ -28,7 +28,7 @@ describe('ucjc-compra (Compra B, sobre el código de Compra A)', () => {
   });
 
   it('exporta los metadatos de carga de Compra', () => {
-    expect(mod).toEqual({ nombre: 'compra', version: '0.5.0' });
+    expect(mod).toEqual({ nombre: 'compra', version: '0.5.1' });
     expect(customElements.get('ucjc-compra')).toBeDefined();
   });
 
@@ -69,12 +69,13 @@ describe('ucjc-compra (Compra B, sobre el código de Compra A)', () => {
     window.removeEventListener(PED, spy);
   });
 
-  it('al cerrar sesión vuelve a bloquear la confirmación', () => {
+  it('al cerrar sesión vuelve a bloquear la confirmación (y desde v0.5.1 vacía el carrito)', () => {
     entrar();
     emitir(ADD, camiseta);
     expect(confirmar().disabled).toBe(false);
     salir();
-    expect(confirmar().disabled).toBe(true);
+    expect($('[data-a="ok"]')).toBeNull();
+    expect($('[data-a="pagar"]').disabled).toBe(true);
     expect($('.chip').textContent).toBe('Sin sesión');
   });
 
@@ -431,5 +432,68 @@ describe('v0.5.0: mesa del 14/12 (carrito mono-moneda, carrito@2, anadir@2, list
     salir();
     lista2({ usuarioId: null, totalPedidos: 0, causa: 'logout', revision: 1 });
     expect($('[data-lista]')).toBeNull();
+  });
+});
+
+describe('v0.5.1: secuencia del 16/12, paso 6 (logout deja Compra sin las líneas de ese usuario)', () => {
+  const CARRITO = 'ucjc:compra:carrito-cambiado@1';
+  const CARRITO2 = 'ucjc:compra:carrito-cambiado@2';
+  let el;
+  let oidos;
+  const $ = (s) => el.shadowRoot.querySelector(s);
+  const de = (tipo) => oidos.filter((e) => e.type === tipo).map((e) => e.detail);
+  const oir = (e) => oidos.push({ type: e.type, detail: e.detail });
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    el = document.createElement('ucjc-compra');
+    document.body.appendChild(el);
+    salir();
+    oidos = [];
+    [CARRITO, CARRITO2].forEach((t) => window.addEventListener(t, oir));
+    return () => [CARRITO, CARRITO2].forEach((t) => window.removeEventListener(t, oir));
+  });
+
+  it('al cerrar sesión vacía el carrito, lo anuncia en @1 y @2 y lo dice en pantalla', () => {
+    entrar();
+    emitir(ADD, camiseta);
+    oidos = [];
+    salir();
+    expect(el.shadowRoot.querySelectorAll('[data-quitar]').length).toBe(0);
+    for (const tipo of [CARRITO, CARRITO2]) {
+      const ultimo = de(tipo).at(-1);
+      expect(ultimo.lineas).toEqual([]);
+      expect(ultimo.totalLineas).toBe(0);
+    }
+    expect(el.shadowRoot.textContent).toContain('Se ha cerrado la sesión');
+  });
+
+  it('al entrar otro usuario sin pasar por logout también vacía el carrito del anterior', () => {
+    entrar();
+    emitir(ADD, camiseta);
+    emitir(SES, { autenticado: true, usuario: { id: 'u-otro', email: 'otro@alumno.ucjc.edu' } });
+    expect(el.shadowRoot.querySelectorAll('[data-quitar]').length).toBe(0);
+    expect(de(CARRITO).at(-1).totalLineas).toBe(0);
+  });
+
+  it('el carrito de antes de iniciar sesión se conserva al entrar', () => {
+    emitir(ADD, camiseta);
+    oidos = [];
+    entrar();
+    expect(el.shadowRoot.querySelectorAll('[data-quitar]').length).toBe(1);
+    expect(oidos).toEqual([]);
+  });
+
+  it('si llega la misma sesión otra vez o un logout sin carrito, no anuncia nada', () => {
+    entrar();
+    emitir(ADD, camiseta);
+    oidos = [];
+    entrar();
+    expect(oidos).toEqual([]);
+    expect(el.shadowRoot.querySelectorAll('[data-quitar]').length).toBe(1);
+    $('[data-quitar="p-1"]').click();
+    oidos = [];
+    salir();
+    expect(oidos).toEqual([]);
   });
 });

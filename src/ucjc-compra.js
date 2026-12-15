@@ -73,6 +73,7 @@ const TEXTOS = {
     cantidad: (n, c) => `${n}: ${c} ${c === 1 ? 'unidad' : 'unidades'}`,
     conTotal: (m, t) => `${m}. Total: ${t}.`,
     vaciado: 'Carrito vacío',
+    vaciadoSesion: 'Se ha cerrado la sesión: el carrito se ha vaciado',
     confirmado: (id, t) => `Pedido ${id} confirmado (${t})`,
     hecho: 'Pedido confirmado',
     numero: 'Número de pedido',
@@ -129,6 +130,7 @@ const TEXTOS = {
     cantidad: (n, c) => `${n}: ${c} ${c === 1 ? 'unit' : 'units'}`,
     conTotal: (m, t) => `${m}. Total: ${t}.`,
     vaciado: 'Cart emptied',
+    vaciadoSesion: 'Signed out: the cart has been emptied',
     confirmado: (id, t) => `Order ${id} placed (${t})`,
     hecho: 'Order placed',
     numero: 'Order number',
@@ -539,6 +541,16 @@ class UcjcCompra extends HTMLElement {
     if (antes !== this.#usuarioId) {
       this.#flash = () => '';
       this.#lista = null;
+      // Secuencia del 16/12, paso 6: al cerrar sesión (o al entrar otro usuario) no quedan a la vista las líneas
+      // del usuario anterior. Se vacía y se anuncia (carrito-cambiado @1 y @2). El carrito de antes de iniciar
+      // sesión sí se conserva: ahí antes es null.
+      if (antes !== null && this.#lineas.length) {
+        this.#lineas = [];
+        this.#enPago = false;
+        this.#flash = () => this.#t.vaciadoSesion;
+        this.#carritoCambiado();
+        return;
+      }
     }
     this.#pintar();
   };
